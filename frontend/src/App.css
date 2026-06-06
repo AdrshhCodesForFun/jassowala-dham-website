@@ -1,0 +1,61 @@
+.App {
+  min-height: 100vh;
+  background-color: var(--color-void);
+}
+
+/* Particle Container */
+#tsparticles {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  top: 0;
+  left: 0;
+  z-index: 0;
+}
+
+/* UI Polish Classes */
+@keyframes gradientShift {
+  0%, 100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+}
+
+.hero-animated-bg {
+  background: linear-gradient(-45deg, #0A0602, #1A0F05, #2D1506, #0A0602);
+  background-size: 400% 400%;
+  animation: gradientShift 15s ease infinite;
+}
+
+.masonry-grid {
+  columns: 2;
+  column-gap: 16px;
+}
+
+@media (min-width: 768px) {
+  .masonry-grid {
+    columns: 3;
+  }
+}
+
+@media (min-width: 1024px) {
+  .masonry-grid {
+    columns: 4;
+  }
+}
+
+.masonry-item {
+  break-inside: avoid;
+  margin-bottom: 16px;
+}
+
+.registration-modal {
+  background: var(--color-earth);
+  border: 1px solid var(--color-gold);
+  border-top: 3px solid var(--color-gold);
+  border-radius: 4px;
+  padding: 32px;
+  max-width: 480px;
+  width: 90%;
+  max-height: 90vh;
+  overflow-y: auto;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+}
