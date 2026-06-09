@@ -225,19 +225,20 @@ const Home = () => {
               Explore the Dham
             </Link>
           </motion.div>
-
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ duration: 1, delay: 1.5, repeat: Infinity }}
-            className="absolute bottom-10 left-1/2 transform -translate-x-1/2 text-gold flex flex-col items-center gap-2"
-          >
-            <span className="font-accent text-xs uppercase tracking-widest">
-              Scroll to Enter
-            </span>
-            <ChevronDown size={24} className="animate-bounce" />
-          </motion.div>
         </div>
+
+        {/* Scroll to Enter Indicator */}
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 1, delay: 1.5, repeat: Infinity }}
+          className="absolute bottom-10 left-1/2 transform -translate-x-1/2 text-gold flex flex-col items-center gap-2 z-20"
+        >
+          <span className="font-accent text-xs uppercase tracking-widest">
+            Scroll to Enter
+          </span>
+          <ChevronDown size={24} className="animate-bounce" />
+        </motion.div>
       </section>
 
       {/* Event Ticker */}
