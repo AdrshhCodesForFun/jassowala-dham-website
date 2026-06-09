@@ -293,7 +293,7 @@ const Navigation = () => {
 
       {/* Mobile Menu Overlay */}
       {mobileMenuOpen && (
-        <div className="fixed inset-0 z-45 xl:hidden">
+        <div className="fixed inset-0 z-40 xl:hidden">
           <div
             className="absolute inset-0 bg-void/95 backdrop-blur-xl"
             onClick={() => setMobileMenuOpen(false)}

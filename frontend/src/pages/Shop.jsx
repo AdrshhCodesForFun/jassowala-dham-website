@@ -369,7 +369,7 @@ const Shop = () => {
               animate={{ opacity: 0.6 }}
               exit={{ opacity: 0 }}
               onClick={() => setIsCartOpen(false)}
-              className="fixed inset-0 bg-void z-45"
+              className="fixed inset-0 bg-void z-40"
             ></motion.div>
 
             {/* Slide-out drawer */}
