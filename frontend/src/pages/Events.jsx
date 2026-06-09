@@ -65,15 +65,23 @@ const Events = () => {
 
   const handleInputChange = (e) => {
     const { name, value } = e.target;
+    let finalValue = value;
+    if (name === "phone") {
+      finalValue = value.replace(/\D/g, "").slice(0, 10);
+    }
     setRegForm(prev => ({
       ...prev,
-      [name]: name === "num_attendees" ? parseInt(value) || 1 : value
+      [name]: name === "num_attendees" ? parseInt(finalValue) || 1 : finalValue
     }));
   };
 
   const handleRegisterSubmit = async (e) => {
     e.preventDefault();
     if (!selectedEvent) return;
+    if (regForm.phone.length !== 10) {
+      toast.error("Mobile number must be exactly 10 digits.");
+      return;
+    }
 
     setIsRegistering(true);
     try {

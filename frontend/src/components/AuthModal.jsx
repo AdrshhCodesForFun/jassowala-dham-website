@@ -23,7 +23,12 @@ const AuthModal = ({ isOpen, onClose, onSuccess }) => {
   };
 
   const handleSignupChange = (e) => {
-    setSignupData({ ...signupData, [e.target.name]: e.target.value });
+    if (e.target.name === 'phone') {
+      const value = e.target.value.replace(/\D/g, '').slice(0, 10);
+      setSignupData({ ...signupData, phone: value });
+    } else {
+      setSignupData({ ...signupData, [e.target.name]: e.target.value });
+    }
   };
 
   const handleLoginSubmit = async (e) => {
@@ -51,6 +56,10 @@ const AuthModal = ({ isOpen, onClose, onSuccess }) => {
     e.preventDefault();
     if (!signupData.name || !signupData.email || !signupData.phone || !signupData.password) {
       toast.error('Please fill in all fields.');
+      return;
+    }
+    if (signupData.phone.length !== 10) {
+      toast.error('Mobile number must be exactly 10 digits.');
       return;
     }
 
@@ -271,13 +280,6 @@ const AuthModal = ({ isOpen, onClose, onSuccess }) => {
                 ? "Don't have an account? Sign up"
                 : 'Already have an account? Login'}
             </button>
-            <a
-              href="/admin"
-              onClick={onClose}
-              className="text-[11px] font-accent uppercase tracking-widest text-lotus/40 hover:text-gold transition-colors mt-2"
-            >
-              Access Admin Portal
-            </a>
           </div>
         </motion.div>
       </div>

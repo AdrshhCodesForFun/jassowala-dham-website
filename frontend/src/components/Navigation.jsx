@@ -58,7 +58,6 @@ const Navigation = () => {
 
   const navLinks = [
     { path: "/", label: "Home", testId: NAVIGATION.homeLink },
-    { path: "/about", label: "About", testId: NAVIGATION.aboutLink },
     { path: "/events", label: "Events", testId: NAVIGATION.eventsLink },
     { path: "/puja-booking", label: "Puja Booking", testId: NAVIGATION.pujaBookingLink },
     { path: "/gallery", label: "Gallery", testId: NAVIGATION.galleryLink },
@@ -68,6 +67,7 @@ const Navigation = () => {
     { path: "/kundali", label: "Kundali", testId: NAVIGATION.kundaliLink },
     { path: "/contact", label: "Contact", testId: NAVIGATION.contactLink },
     { path: "/shop", label: "Shop", testId: NAVIGATION.shopLink || "nav-shop" },
+    { path: "/about", label: "About", testId: NAVIGATION.aboutLink },
   ];
 
   return (
@@ -112,17 +112,6 @@ const Navigation = () => {
                 }`}
               >
                 Home
-              </Link>
-              <Link
-                to="/about"
-                data-testid={NAVIGATION.aboutLink}
-                className={`font-accent text-xs xl:text-sm uppercase tracking-wider font-semibold transition-all duration-300 hover:text-gold whitespace-nowrap ${
-                  location.pathname === "/about"
-                    ? "text-gold border-b-2 border-gold"
-                    : "text-lotus/70"
-                }`}
-              >
-                About
               </Link>
               
               <Link
@@ -235,6 +224,25 @@ const Navigation = () => {
                 Shop
               </Link>
 
+              <Link
+                to="/about"
+                data-testid={NAVIGATION.aboutLink}
+                className={`font-accent text-xs xl:text-sm uppercase tracking-wider font-semibold transition-all duration-300 hover:text-gold whitespace-nowrap ${
+                  location.pathname === "/about"
+                    ? "text-gold border-b-2 border-gold"
+                    : "text-lotus/70"
+                }`}
+              >
+                About
+              </Link>
+
+              <Link
+                to="/puja-booking"
+                className="bg-gradient-to-r from-crimson to-[#5A0000] text-lotus border border-gold/30 hover:shadow-[0_0_15px_rgba(201,147,58,0.3)] transition-all duration-300 rounded-sm px-4 xl:px-6 py-2 uppercase tracking-wider font-accent text-xs xl:text-sm font-semibold whitespace-nowrap"
+              >
+                Book a Puja
+              </Link>
+
               {user ? (
                 <div className="relative">
                   <button
@@ -269,13 +277,6 @@ const Navigation = () => {
                   Sign In
                 </button>
               )}
-
-              <Link
-                to="/puja-booking"
-                className="bg-gradient-to-r from-crimson to-[#5A0000] text-lotus border border-gold/30 hover:shadow-[0_0_15px_rgba(201,147,58,0.3)] transition-all duration-300 rounded-sm px-4 xl:px-6 py-2 uppercase tracking-wider font-accent text-xs xl:text-sm font-semibold whitespace-nowrap"
-              >
-                Book a Puja
-              </Link>
             </div>
 
             {/* Mobile Menu Button */}

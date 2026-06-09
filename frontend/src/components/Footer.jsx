@@ -110,14 +110,6 @@ const Footer = () => {
                   Gallery
                 </Link>
               </li>
-              <li>
-                <Link
-                  to="/admin"
-                  className="font-body text-lotus/40 hover:text-gold transition-colors duration-300 text-xs"
-                >
-                  Admin Portal
-                </Link>
-              </li>
             </ul>
           </div>
 

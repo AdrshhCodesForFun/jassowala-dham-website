@@ -113,11 +113,20 @@ const Shop = () => {
 
   // Form handlers
   const handleInputChange = (e) => {
-    setCheckoutForm({ ...checkoutForm, [e.target.name]: e.target.value });
+    if (e.target.name === "phone") {
+      const value = e.target.value.replace(/\D/g, "").slice(0, 10);
+      setCheckoutForm({ ...checkoutForm, phone: value });
+    } else {
+      setCheckoutForm({ ...checkoutForm, [e.target.name]: e.target.value });
+    }
   };
 
   const handleCheckoutSubmit = (e) => {
     e.preventDefault();
+    if (checkoutForm.phone.length !== 10) {
+      toast.error("Mobile number must be exactly 10 digits.");
+      return;
+    }
     setIsProcessing(true);
     // Simulate payment processing
     setTimeout(() => {

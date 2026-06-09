@@ -58,7 +58,12 @@ const PujaBooking = () => {
   const selectedPuja = pujaTypes.find((p) => p.name === formData.puja_type);
 
   const handleChange = (e) => {
-    setFormData({ ...formData, [e.target.name]: e.target.value });
+    if (e.target.name === "phone") {
+      const value = e.target.value.replace(/\D/g, "").slice(0, 10);
+      setFormData({ ...formData, phone: value });
+    } else {
+      setFormData({ ...formData, [e.target.name]: e.target.value });
+    }
   };
 
   const handlePayment = async (orderDataResponse) => {
@@ -136,6 +141,10 @@ const PujaBooking = () => {
     e.preventDefault();
     if (!selectedPuja) {
       toast.error("Please select a puja type first.");
+      return;
+    }
+    if (formData.phone.length !== 10) {
+      toast.error("Phone number must be exactly 10 digits.");
       return;
     }
 

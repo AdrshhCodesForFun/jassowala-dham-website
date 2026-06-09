@@ -319,6 +319,9 @@ const Kundali = () => {
 
   const handleKundaliChange = (e) => {
     let value = e.target.value;
+    if (e.target.name === "phone") {
+      value = value.replace(/\D/g, "").slice(0, 10);
+    }
     if (e.target.name === "date_of_birth") {
       value = formatTypingDate(value);
     }
@@ -339,6 +342,9 @@ const Kundali = () => {
 
   const handleMilanChange = (e) => {
     let value = e.target.value;
+    if (e.target.name === "phone") {
+      value = value.replace(/\D/g, "").slice(0, 10);
+    }
     if (e.target.name === "boy_dob" || e.target.name === "girl_dob") {
       value = formatTypingDate(value);
     }
@@ -450,6 +456,10 @@ const Kundali = () => {
 
   const handleKundaliSubmit = async (e) => {
     e.preventDefault();
+    if (kundaliForm.phone.length !== 10) {
+      toast.error("Phone number must be exactly 10 digits.");
+      return;
+    }
     
     const dateRegex = /^(\d{2})\/(\d{2})\/(\d{4})$/;
     const match = kundaliForm.date_of_birth.match(dateRegex);
@@ -516,6 +526,10 @@ const Kundali = () => {
 
   const handleMilanSubmit = async (e) => {
     e.preventDefault();
+    if (milanForm.phone.length !== 10) {
+      toast.error("Phone number must be exactly 10 digits.");
+      return;
+    }
     
     const dateRegex = /^(\d{2})\/(\d{2})\/(\d{4})$/;
     
