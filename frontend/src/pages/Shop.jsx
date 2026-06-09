@@ -4,6 +4,17 @@ import { ShoppingCart, Search, Trash2, Plus, Minus, X, CheckCircle, Loader2, Sta
 import { endpoints } from "../utils/api";
 import { toast } from "sonner";
 
+// Load Razorpay script
+const loadRazorpayScript = () => {
+  return new Promise((resolve) => {
+    const script = document.createElement("script");
+    script.src = "https://checkout.razorpay.com/v1/checkout.js";
+    script.onload = () => resolve(true);
+    script.onerror = () => resolve(false);
+    document.body.appendChild(script);
+  });
+};
+
 const Shop = () => {
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -121,21 +132,114 @@ const Shop = () => {
     }
   };
 
-  const handleCheckoutSubmit = (e) => {
+  const handleCheckoutSubmit = async (e) => {
     e.preventDefault();
     if (checkoutForm.phone.length !== 10) {
       toast.error("Mobile number must be exactly 10 digits.");
       return;
     }
     setIsProcessing(true);
-    // Simulate payment processing
-    setTimeout(() => {
+
+    try {
+      // Create backend order
+      const orderData = {
+        name: checkoutForm.name,
+        email: checkoutForm.email,
+        phone: checkoutForm.phone,
+        address: checkoutForm.address,
+        city: checkoutForm.city,
+        state: checkoutForm.state,
+        pincode: checkoutForm.pincode,
+        items: cart.map((item) => ({
+          id: item.id,
+          name: item.name,
+          price: item.price,
+          quantity: item.quantity,
+        })),
+        amount: cartSubtotal,
+      };
+
+      const response = await endpoints.createShopOrder(orderData);
+      
+      if (response.data.status !== "success") {
+        throw new Error("Failed to create order");
+      }
+
+      const { order_id, amount, is_mock } = response.data;
+
+      // Check if order is mock/simulation mode
+      if (is_mock) {
+        toast.info("Development Mode: Simulating payment verification...");
+        try {
+          await endpoints.verifyShopPayment({
+            razorpay_order_id: order_id,
+            razorpay_payment_id: `pay_mock_${Math.random().toString(36).substring(2, 11)}`,
+            razorpay_signature: `sig_mock_${Math.random().toString(36).substring(2, 11)}`,
+          });
+          toast.success("Order Placed Successfully! Jai Maa Kali.");
+          setCheckoutSuccess(true);
+          setOrderId(order_id);
+          clearCart();
+        } catch (err) {
+          toast.error("Failed to verify mock payment. Please try again.");
+        } finally {
+          setIsProcessing(false);
+        }
+        return;
+      }
+
+      // Load Razorpay Script
+      const scriptLoaded = await loadRazorpayScript();
+      if (!scriptLoaded) {
+        toast.error("Razorpay SDK failed to load. Please check your internet connection.");
+        setIsProcessing(false);
+        return;
+      }
+
+      // Open Razorpay options
+      const options = {
+        key: process.env.REACT_APP_RAZORPAY_KEY_ID || "rzp_test_dummy",
+        amount: amount,
+        currency: "INR",
+        name: "Jassowala Dham",
+        description: "Spiritual Shop Checkout",
+        order_id: order_id,
+        handler: async function (response) {
+          setIsProcessing(true);
+          try {
+            await endpoints.verifyShopPayment({
+              razorpay_order_id: response.razorpay_order_id,
+              razorpay_payment_id: response.razorpay_payment_id,
+              razorpay_signature: response.razorpay_signature,
+            });
+            toast.success("Order Placed Successfully! Jai Maa Kali.");
+            setCheckoutSuccess(true);
+            setOrderId(response.razorpay_order_id);
+            clearCart();
+          } catch (error) {
+            toast.error("Payment verification failed. Please contact support.");
+          } finally {
+            setIsProcessing(false);
+          }
+        },
+        prefill: {
+          name: checkoutForm.name,
+          email: checkoutForm.email,
+          contact: checkoutForm.phone,
+        },
+        theme: {
+          color: "#C9933A",
+        },
+      };
+
+      const paymentObject = new window.Razorpay(options);
+      paymentObject.open();
       setIsProcessing(false);
-      setCheckoutSuccess(true);
-      setOrderId("ODR_" + Math.random().toString(36).substring(2, 11).toUpperCase());
-      clearCart();
-      toast.success("Order Placed Successfully! Jai Maa Kali.");
-    }, 3000);
+
+    } catch (err) {
+      toast.error("Payment initiation failed. Please try again.");
+      setIsProcessing(false);
+    }
   };
 
   // Filter and Sort logic

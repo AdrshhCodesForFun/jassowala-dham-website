@@ -324,6 +324,30 @@ class ProductUpdate(BaseModel):
     image_url: Optional[str] = None
 
 
+# --- Shop Checkout models ---
+
+class ShopOrderItem(BaseModel):
+    id: str
+    name: str
+    price: float
+    quantity: int
+
+class ShopOrderCreate(BaseModel):
+    name: str
+    email: EmailStr
+    phone: str
+    address: str
+    city: str
+    state: str
+    pincode: str
+    items: List[ShopOrderItem]
+    amount: float
+
+class ShopPaymentVerify(BaseModel):
+    razorpay_order_id: str
+    razorpay_payment_id: str
+    razorpay_signature: str
+
 
 # ===================== SEED DATA =====================
 
@@ -2866,6 +2890,116 @@ async def delete_product(product_id: str):
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to delete product: {str(e)}")
 
+
+# ============ SHOP CHECKOUT ENDPOINTS ============
+
+@api_router.post("/shop/create-order")
+async def create_shop_order(order: ShopOrderCreate):
+    """Create Razorpay order for shop checkout"""
+    try:
+        if is_razorpay_mocked():
+            order_id = f"order_mock_{uuid.uuid4().hex[:14]}"
+            new_order = {
+                "order_id": str(uuid.uuid4()),
+                "razorpay_order_id": order_id,
+                "name": order.name,
+                "email": order.email,
+                "phone": order.phone,
+                "address": order.address,
+                "city": order.city,
+                "state": order.state,
+                "pincode": order.pincode,
+                "items": [item.model_dump() for item in order.items],
+                "amount": order.amount,
+                "status": "pending",
+                "created_at": datetime.now(timezone.utc)
+            }
+            await db.shop_orders.insert_one(new_order)
+            return {
+                "status": "success",
+                "order_id": order_id,
+                "amount": int(order.amount * 100),
+                "currency": "INR",
+                "is_mock": True
+            }
+        
+        # Create Razorpay order
+        order_data = {
+            "amount": int(order.amount * 100),
+            "currency": "INR",
+            "receipt": f"rcpt_{uuid.uuid4().hex[:10]}"
+        }
+        razorpay_order = razorpay_client.order.create(order_data)
+        
+        new_order = {
+            "order_id": str(uuid.uuid4()),
+            "razorpay_order_id": razorpay_order["id"],
+            "name": order.name,
+            "email": order.email,
+            "phone": order.phone,
+            "address": order.address,
+            "city": order.city,
+            "state": order.state,
+            "pincode": order.pincode,
+            "items": [item.model_dump() for item in order.items],
+            "amount": order.amount,
+            "status": "pending",
+            "created_at": datetime.now(timezone.utc)
+        }
+        await db.shop_orders.insert_one(new_order)
+        
+        return {
+            "status": "success",
+            "order_id": razorpay_order["id"],
+            "amount": razorpay_order["amount"],
+            "currency": razorpay_order["currency"],
+            "is_mock": False
+        }
+    except Exception as e:
+        logger.error(f"Failed to create shop order: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Failed to create shop order: {str(e)}")
+
+@api_router.post("/shop/verify-payment")
+async def verify_shop_payment(payment: ShopPaymentVerify):
+    """Verify Razorpay payment for shop checkout"""
+    try:
+        if is_razorpay_mocked() or payment.razorpay_order_id.startswith("order_mock_"):
+            logger.info(f"Bypassing payment verification for mock shop order: {payment.razorpay_order_id}")
+            # Update order status to paid
+            await db.shop_orders.update_one(
+                {"razorpay_order_id": payment.razorpay_order_id},
+                {"$set": {"status": "paid", "payment_id": payment.razorpay_payment_id, "updated_at": datetime.now(timezone.utc)}}
+            )
+            return {"status": "success", "message": "Payment verified successfully (mock)"}
+        
+        # Verify signature
+        params_dict = {
+            'razorpay_order_id': payment.razorpay_order_id,
+            'razorpay_payment_id': payment.razorpay_payment_id,
+            'razorpay_signature': payment.razorpay_signature
+        }
+        razorpay_client.utility.verify_payment_signature(params_dict)
+        
+        # Update order status to paid
+        result = await db.shop_orders.update_one(
+            {"razorpay_order_id": payment.razorpay_order_id},
+            {"$set": {"status": "paid", "payment_id": payment.razorpay_payment_id, "updated_at": datetime.now(timezone.utc)}}
+        )
+        
+        if result.matched_count == 0:
+            raise HTTPException(status_code=404, detail="Shop order not found")
+            
+        return {"status": "success", "message": "Payment verified successfully"}
+    except razorpay.errors.SignatureVerificationError:
+        logger.error("Signature verification failed for shop payment")
+        await db.shop_orders.update_one(
+            {"razorpay_order_id": payment.razorpay_order_id},
+            {"$set": {"status": "failed", "updated_at": datetime.now(timezone.utc)}}
+        )
+        raise HTTPException(status_code=400, detail="Invalid signature")
+    except Exception as e:
+        logger.error(f"Error verifying shop payment: {str(e)}")
+        raise HTTPException(status_code=500, detail=str(e))
 
 
 # ===================== REGISTER ROUTER & MIDDLEWARE =====================

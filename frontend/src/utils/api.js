@@ -87,6 +87,8 @@ export const endpoints = {
   createProduct: (data) => api.post('/products', data),
   updateProduct: (id, data) => api.put(`/products/${id}`, data),
   deleteProduct: (id) => api.delete(`/products/${id}`),
+  createShopOrder: (data) => api.post('/shop/create-order', data),
+  verifyShopPayment: (data) => api.post('/shop/verify-payment', data),
   
   // Admin Endpoints
   getContacts: () => api.get('/contacts'),
