@@ -132,7 +132,7 @@ const Home = () => {
   };
 
   return (
-    <div className="bg-void text-lotus">
+    <div className="bg-void text-lotus overflow-x-hidden">
       {/* Hero Section */}
       <section
         data-testid={HOME.heroSection}
@@ -167,12 +167,12 @@ const Home = () => {
         </div>
 
         {/* Content */}
-        <div className="relative z-20 text-center px-6 space-y-6">
+        <div className="relative z-20 text-center px-6 space-y-6 w-full max-w-4xl mx-auto">
           <motion.p
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             transition={{ duration: 1, delay: 0.3 }}
-            className="font-body text-gold text-lg md:text-xl"
+            className="font-body text-gold text-xs sm:text-base md:text-lg lg:text-xl"
           >
             या देवी सर्वभूतेषु शक्ति रूपेण संस्थिता। नमस्तस्यै नमस्तस्यै नमस्तस्यै नमो नमः॥
           </motion.p>
@@ -181,7 +181,7 @@ const Home = () => {
             initial={{ opacity: 0, scale: 0.9 }}
             animate={{ opacity: 1, scale: 1 }}
             transition={{ duration: 1.2, delay: 0.5 }}
-            className="font-heading text-5xl md:text-7xl lg:text-8xl text-gradient-gold tracking-widest"
+            className="font-heading text-3xl sm:text-5xl md:text-7xl lg:text-8xl text-gradient-gold tracking-widest"
           >
             JAI MAA KALI
           </motion.h1>
@@ -190,7 +190,7 @@ const Home = () => {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             transition={{ duration: 1, delay: 0.8 }}
-            className="font-body text-ash text-xl md:text-2xl italic max-w-3xl mx-auto"
+            className="font-body text-ash text-base sm:text-xl md:text-2xl italic max-w-3xl mx-auto"
           >
             Experience the Divine at Jassowala Dham
           </motion.p>
@@ -199,7 +199,7 @@ const Home = () => {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             transition={{ duration: 1, delay: 1 }}
-            className="font-body text-text-muted text-sm md:text-base"
+            className="font-body text-text-muted text-xs sm:text-sm md:text-base"
           >
             Under the sacred guidance of Peethadheeshwar Pt. Abhishek Gaur Ji
           </motion.p>
