@@ -9,6 +9,19 @@ import { HOME } from "../constants/testIds";
 import { PARTICLE_COUNT, PARTICLE_DENSITY_AREA } from "../constants/appConstants";
 import { endpoints } from "../utils/api";
 
+// Helper to request optimized image size from Unsplash
+const getThumbnailUrl = (url, width = 400) => {
+  if (!url) return "";
+  if (url.includes("unsplash.com")) {
+    if (url.includes("w=")) {
+      return url.replace(/w=\d+/, `w=${width}`);
+    }
+    const separator = url.includes("?") ? "&" : "?";
+    return `${url}${separator}w=${width}`;
+  }
+  return url;
+};
+
 const Home = () => {
   const [particlesInit, setParticlesInit] = useState(false);
   const [events, setEvents] = useState([]);
@@ -649,7 +662,7 @@ const Home = () => {
                 className="relative aspect-square overflow-hidden rounded-sm group cursor-pointer"
               >
                 <img
-                  src={item.image_url || item.url}
+                  src={getThumbnailUrl(item.image_url || item.url, 400)}
                   alt={item.title}
                   className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
                 />

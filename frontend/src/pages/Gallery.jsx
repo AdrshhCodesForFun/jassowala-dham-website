@@ -4,6 +4,19 @@ import { X, ChevronLeft, ChevronRight, Play, Loader2, Image as ImageIcon, Video 
 import { endpoints } from "../utils/api";
 import { toast } from "sonner";
 
+// Helper to request optimized image size from Unsplash
+const getThumbnailUrl = (url, width = 400) => {
+  if (!url) return "";
+  if (url.includes("unsplash.com")) {
+    if (url.includes("w=")) {
+      return url.replace(/w=\d+/, `w=${width}`);
+    }
+    const separator = url.includes("?") ? "&" : "?";
+    return `${url}${separator}w=${width}`;
+  }
+  return url;
+};
+
 const Gallery = () => {
   const [activeTab, setActiveTab] = useState("photos"); // "photos" or "videos"
   const [galleryItems, setGalleryItems] = useState([]);
@@ -218,7 +231,7 @@ const Gallery = () => {
                   >
                     <div className="image-hover">
                       <img
-                        src={item.image_url || item.url}
+                        src={getThumbnailUrl(item.image_url || item.url, 400)}
                         alt={item.title}
                         loading="lazy"
                         className="w-full h-auto object-cover"
