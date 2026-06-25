@@ -235,6 +235,7 @@ const Gallery = () => {
                         alt={item.title}
                         loading="lazy"
                         className="w-full h-auto object-cover"
+                        referrerPolicy="no-referrer"
                       />
                     </div>
                     {/* Hover Overlay */}
@@ -341,6 +342,7 @@ const Gallery = () => {
                 src={selectedImage.image_url || selectedImage.url}
                 alt={selectedImage.title}
                 className="w-full h-auto max-h-[70vh] object-contain"
+                referrerPolicy="no-referrer"
               />
             </div>
             <div className="text-center space-y-1 max-w-2xl px-6">

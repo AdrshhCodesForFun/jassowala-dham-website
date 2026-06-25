@@ -665,6 +665,7 @@ const Home = () => {
                   src={getThumbnailUrl(item.image_url || item.url, 400)}
                   alt={item.title}
                   className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
+                  referrerPolicy="no-referrer"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-void/90 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-end justify-center p-4">
                   <p className="font-accent text-gold text-xs uppercase tracking-widest">

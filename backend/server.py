@@ -699,11 +699,11 @@ SEED_GALLERY = [
     },
     {
         "id": "gal-2",
-        "title": "Navratri Havan Ceremony",
-        "description": "Sacred fire ceremony during the auspicious Navratri festival with priests performing ancient rituals.",
-        "image_url": "https://images.unsplash.com/photo-1604608672516-f1b9b1d37076?w=800",
-        "category": "Festivals",
-        "tags": ["navratri", "havan", "fire ceremony"],
+        "title": "Jassowala Dham Divya Darbar Live",
+        "description": "Footage from the live Divya Darbar ceremony showing the temple gathering and proceedings.",
+        "image_url": "https://img.youtube.com/vi/mjFoHSN_gq8/maxresdefault.jpg",
+        "category": "Community",
+        "tags": ["darbar", "live", "devotees"],
         "created_at": datetime.now(timezone.utc).isoformat()
     },
     {
@@ -726,20 +726,20 @@ SEED_GALLERY = [
     },
     {
         "id": "gal-5",
-        "title": "Diwali Decorations",
-        "description": "The temple grounds illuminated with thousands of diyas and fairy lights during Diwali celebrations.",
-        "image_url": "https://images.unsplash.com/photo-1605296867304-46d5465a13f1?w=800",
-        "category": "Festivals",
-        "tags": ["diwali", "lights", "decoration"],
+        "title": "Maa Kaali Sadhna Discourse",
+        "description": "Pt. Abhishek Gaur Ji explaining the significance of Maa Kaali and Yogini sadhnas at Jassowala Dham.",
+        "image_url": "https://img.youtube.com/vi/LBi1OBg644E/maxresdefault.jpg",
+        "category": "Teachings",
+        "tags": ["sadhna", "kali", "discourse"],
         "created_at": datetime.now(timezone.utc).isoformat()
     },
     {
         "id": "gal-6",
-        "title": "Prasad Preparation",
-        "description": "Temple volunteers preparing sacred prasad in the community kitchen for devotees.",
-        "image_url": "https://images.unsplash.com/photo-1596797038530-2c107229654b?w=800",
-        "category": "Community",
-        "tags": ["prasad", "kitchen", "seva"],
+        "title": "Guru Gyan & Weekly Satsang",
+        "description": "Spiritual wisdom and guidance shared by Pt. Abhishek Gaur Ji during the weekly satsang at Jassowala Dham.",
+        "image_url": "https://img.youtube.com/vi/XrZWQIiKhnE/maxresdefault.jpg",
+        "category": "Teachings",
+        "tags": ["satsang", "guru", "teachings"],
         "created_at": datetime.now(timezone.utc).isoformat()
     },
     {
