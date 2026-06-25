@@ -689,16 +689,16 @@ SEED_TEACHINGS = [
 
 SEED_GALLERY = [
     {
-        "id": str(uuid.uuid4()),
+        "id": "gal-1",
         "title": "Maa Kali Idol - Main Sanctum",
         "description": "The magnificent idol of Maa Kali in the main sanctum of Jassowala Dham, adorned with flowers and jewellery.",
-        "image_url": "https://images.unsplash.com/photo-1621427764681-0bf860e78fbe?w=800",
+        "image_url": "https://content.jdmagicbox.com/comp/dehradun/y1/9999px135.x135.221014231457.l1y1/catalogue/shivshakti-mhakali-sidh-peth-jassowaladhaam-dehradun-temples-w3aqyocp0e.jpg",
         "category": "Temple",
         "tags": ["kali", "sanctum", "idol"],
         "created_at": datetime.now(timezone.utc).isoformat()
     },
     {
-        "id": str(uuid.uuid4()),
+        "id": "gal-2",
         "title": "Navratri Havan Ceremony",
         "description": "Sacred fire ceremony during the auspicious Navratri festival with priests performing ancient rituals.",
         "image_url": "https://images.unsplash.com/photo-1604608672516-f1b9b1d37076?w=800",
@@ -707,25 +707,25 @@ SEED_GALLERY = [
         "created_at": datetime.now(timezone.utc).isoformat()
     },
     {
-        "id": str(uuid.uuid4()),
+        "id": "gal-3",
         "title": "Temple Architecture at Sunset",
         "description": "The ornate temple architecture bathed in the golden light of sunset, showcasing traditional craftsmanship.",
-        "image_url": "https://images.unsplash.com/photo-1561361513-2d000a50f0dc?w=800",
+        "image_url": "https://content.jdmagicbox.com/comp/dehradun/y1/9999px135.x135.221014231457.l1y1/catalogue/shivshakti-mhakali-sidh-peth-jassowaladhaam-dehradun-temples-17f93hmlsx.jpg",
         "category": "Temple",
         "tags": ["architecture", "sunset", "exterior"],
         "created_at": datetime.now(timezone.utc).isoformat()
     },
     {
-        "id": str(uuid.uuid4()),
+        "id": "gal-4",
         "title": "Devotees During Aarti",
-        "description": "Hundreds of devotees gathering for the evening aarti, their faces glowing in the light of oil lamps.",
-        "image_url": "https://images.unsplash.com/photo-1545126178-862cdb469856?w=800",
+        "description": "Devotees gathered for the evening aarti, their faces glowing in the light of oil lamps.",
+        "image_url": "https://content.jdmagicbox.com/comp/dehradun/y1/9999px135.x135.221014231457.l1y1/catalogue/shivshakti-mhakali-sidh-peth-jassowaladhaam-dehradun-temples-o2t780ojls.jpg",
         "category": "Devotees",
         "tags": ["aarti", "devotees", "evening"],
         "created_at": datetime.now(timezone.utc).isoformat()
     },
     {
-        "id": str(uuid.uuid4()),
+        "id": "gal-5",
         "title": "Diwali Decorations",
         "description": "The temple grounds illuminated with thousands of diyas and fairy lights during Diwali celebrations.",
         "image_url": "https://images.unsplash.com/photo-1605296867304-46d5465a13f1?w=800",
@@ -734,7 +734,7 @@ SEED_GALLERY = [
         "created_at": datetime.now(timezone.utc).isoformat()
     },
     {
-        "id": str(uuid.uuid4()),
+        "id": "gal-6",
         "title": "Prasad Preparation",
         "description": "Temple volunteers preparing sacred prasad in the community kitchen for devotees.",
         "image_url": "https://images.unsplash.com/photo-1596797038530-2c107229654b?w=800",
@@ -743,19 +743,19 @@ SEED_GALLERY = [
         "created_at": datetime.now(timezone.utc).isoformat()
     },
     {
-        "id": str(uuid.uuid4()),
+        "id": "gal-7",
         "title": "Morning Abhishek",
         "description": "The sacred Shivling being bathed with milk and honey during the morning Rudra Abhishek ceremony.",
-        "image_url": "https://images.unsplash.com/photo-1632406897798-6368abad3a0a?w=800",
+        "image_url": "https://content.jdmagicbox.com/comp/dehradun/y1/9999px135.x135.221014231457.l1y1/catalogue/shivshakti-mhakali-sidh-peth-jassowaladhaam-dehradun-temples-rtalpbu22s.jpg",
         "category": "Rituals",
         "tags": ["abhishek", "shivling", "morning"],
         "created_at": datetime.now(timezone.utc).isoformat()
     },
     {
-        "id": str(uuid.uuid4()),
+        "id": "gal-8",
         "title": "Flower Garlands and Offerings",
-        "description": "Vibrant marigold and rose garlands prepared as offerings for the deities during special pujas.",
-        "image_url": "https://images.unsplash.com/photo-1606293926075-69a00dbfa12c?w=800",
+        "description": "Vibrant flower garlands prepared as offerings for the deities during special pujas.",
+        "image_url": "https://content.jdmagicbox.com/comp/dehradun/y1/9999px135.x135.221014231457.l1y1/catalogue/shivshakti-mhakali-sidh-peth-jassowaladhaam-dehradun-temples-im0fv3ji2c.jpg",
         "category": "Rituals",
         "tags": ["flowers", "garlands", "offerings"],
         "created_at": datetime.now(timezone.utc).isoformat()
