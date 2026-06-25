@@ -81,7 +81,7 @@ const AdminDashboard = () => {
 
   const handleLogin = (e) => {
     e.preventDefault();
-    if (password === 'admin123' || password === 'jassowala_admin') {
+    if (password === 'adarsh031') {
       setIsAuthenticated(true);
       toast.success('Successfully logged into Admin Panel');
     } else {

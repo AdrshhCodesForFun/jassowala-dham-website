@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { Youtube, Instagram, Facebook, Phone } from "lucide-react";
 import { endpoints } from "../utils/api";
 import { toast } from "sonner";
+import OmIcon from "./OmIcon";
 
 const Footer = () => {
   const [email, setEmail] = useState("");
@@ -40,7 +41,7 @@ const Footer = () => {
           <div className="space-y-4">
             <div className="flex items-center gap-3">
               <div className="w-12 h-12 rounded-full border-2 border-gold flex items-center justify-center animate-spin-slow">
-                <span className="text-gold text-2xl">ॐ</span>
+                <OmIcon className="w-6 h-6 text-gold" />
               </div>
               <h3 className="font-heading text-gold text-xl">Jassowala Dham</h3>
             </div>

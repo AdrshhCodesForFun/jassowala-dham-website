@@ -5,6 +5,7 @@ import { NAVIGATION } from "../constants/testIds";
 import { SCROLL_THRESHOLD_PX } from "../constants/appConstants";
 import AuthModal from "./AuthModal";
 import { toast } from "sonner";
+import OmIcon from "./OmIcon";
 
 const Navigation = () => {
   const [scrolled, setScrolled] = useState(false);
@@ -89,7 +90,7 @@ const Navigation = () => {
             >
               <div className="relative flex-shrink-0">
                 <div className="w-11 h-11 xl:w-13 xl:h-13 rounded-full border-2 border-gold flex items-center justify-center animate-spin-slow bg-void/30">
-                  <span className="text-gold text-xl xl:text-2xl font-bold">ॐ</span>
+                  <OmIcon className="w-6 h-6 xl:w-7 xl:h-7 text-gold" />
                 </div>
               </div>
               <div className="hidden sm:block">

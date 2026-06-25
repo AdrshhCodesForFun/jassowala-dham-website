@@ -1,5 +1,6 @@
 import React from 'react';
 import { motion } from 'framer-motion';
+import OmIcon from './OmIcon';
 
 const Loading = () => {
   return (
@@ -16,9 +17,9 @@ const Loading = () => {
             repeat: Infinity,
             ease: 'easeInOut'
           }}
-          className="text-gold text-9xl font-heading mb-6 drop-shadow-[0_0_20px_rgba(201,147,58,0.4)] select-none om-loader"
+          className="mb-6 drop-shadow-[0_0_20px_rgba(201,147,58,0.4)] select-none om-loader flex justify-center"
         >
-          ॐ
+          <OmIcon className="w-28 h-28 text-gold" />
         </motion.div>
 
         {/* Temple Name */}
