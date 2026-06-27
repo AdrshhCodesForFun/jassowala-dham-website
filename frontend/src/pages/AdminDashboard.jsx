@@ -5,11 +5,21 @@ import { endpoints } from '../utils/api';
 import { toast } from 'sonner';
 
 const AdminDashboard = () => {
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [isAuthenticated, setIsAuthenticated] = useState(!!localStorage.getItem('auth_token'));
   const [password, setPassword] = useState('');
   const [activeTab, setActiveTab] = useState('contacts');
   const [searchQuery, setSearchQuery] = useState('');
   const [loading, setLoading] = useState(false);
+  const [cooldown, setCooldown] = useState(0);
+  const [failedAttempts, setFailedAttempts] = useState(0);
+
+  useEffect(() => {
+    if (cooldown > 0) {
+      const timer = setTimeout(() => setCooldown(cooldown - 1), 1000);
+      return () => clearTimeout(timer);
+    }
+  }, [cooldown]);
+
   
   // Data states
   const [contacts, setContacts] = useState([]);
@@ -79,31 +89,88 @@ const AdminDashboard = () => {
     products: 0
   });
 
-  const handleLogin = (e) => {
+  const handleLogin = async (e) => {
     e.preventDefault();
-    if (password === 'adarsh031') {
-      setIsAuthenticated(true);
-      toast.success('Successfully logged into Admin Panel');
-    } else {
-      toast.error('Invalid Administrator password');
+    if (cooldown > 0) return;
+    try {
+      const response = await endpoints.adminLogin(password);
+      if (response.data && response.data.access_token) {
+        localStorage.setItem('auth_token', response.data.access_token);
+        setIsAuthenticated(true);
+        setFailedAttempts(0);
+        toast.success('Successfully logged into Admin Panel');
+      } else {
+        toast.error('Login failed: Invalid response from server');
+      }
+    } catch (err) {
+      console.error(err);
+      if (err.response?.status === 429) {
+        toast.error('Too many login attempts. Locked out for 60 seconds.');
+        setCooldown(60);
+      } else {
+        const errorMsg = err.response?.data?.error || err.response?.data?.detail || 'Invalid Administrator password';
+        toast.error(errorMsg);
+        
+        const nextAttempts = failedAttempts + 1;
+        setFailedAttempts(nextAttempts);
+        if (nextAttempts >= 3) {
+          toast.warning('Too many failed attempts. Locked out for 30 seconds.');
+          setCooldown(30);
+          setFailedAttempts(0);
+        }
+      }
     }
   };
+
 
   const fetchData = async () => {
     setLoading(true);
     try {
       const [resContacts, resBookings, resDonations, resSeva, resKundali, resSubscribers, resGallery, resVideos, resEvents, resHomeImages, resProducts] = await Promise.all([
-        endpoints.getContacts().catch(() => ({ data: { contacts: [] } })),
-        endpoints.getPujaBookings().catch(() => ({ data: { bookings: [] } })),
-        endpoints.getDonations().catch(() => ({ data: { donations: [] } })),
-        endpoints.getSevaRegistrations().catch(() => ({ data: { registrations: [] } })),
-        endpoints.getKundaliRequests().catch(() => ({ data: { requests: [] } })),
-        endpoints.getNewsletterSubscribers().catch(() => ({ data: { subscribers: [] } })),
-        endpoints.getGallery().catch(() => ({ data: { gallery: [] } })),
-        endpoints.getVideos().catch(() => ({ data: { videos: [] } })),
-        endpoints.getEvents().catch(() => ({ data: { events: [] } })),
-        endpoints.getHomeImages().catch(() => ({ data: null })),
-        endpoints.getProducts().catch(() => ({ data: { products: [] } }))
+        endpoints.getContacts().catch((err) => {
+          if (err.response?.status === 401) throw err;
+          return { data: { contacts: [] } };
+        }),
+        endpoints.getPujaBookings().catch((err) => {
+          if (err.response?.status === 401) throw err;
+          return { data: { bookings: [] } };
+        }),
+        endpoints.getDonations().catch((err) => {
+          if (err.response?.status === 401) throw err;
+          return { data: { donations: [] } };
+        }),
+        endpoints.getSevaRegistrations().catch((err) => {
+          if (err.response?.status === 401) throw err;
+          return { data: { registrations: [] } };
+        }),
+        endpoints.getKundaliRequests().catch((err) => {
+          if (err.response?.status === 401) throw err;
+          return { data: { requests: [] } };
+        }),
+        endpoints.getNewsletterSubscribers().catch((err) => {
+          if (err.response?.status === 401) throw err;
+          return { data: { subscribers: [] } };
+        }),
+        endpoints.getGallery().catch((err) => {
+          if (err.response?.status === 401) throw err;
+          return { data: { gallery: [] } };
+        }),
+        endpoints.getVideos().catch((err) => {
+          if (err.response?.status === 401) throw err;
+          return { data: { videos: [] } };
+        }),
+        endpoints.getEvents().catch((err) => {
+          if (err.response?.status === 401) throw err;
+          return { data: { events: [] } };
+        }),
+        endpoints.getHomeImages().catch((err) => {
+          if (err.response?.status === 401) throw err;
+          return { data: null };
+        }),
+        endpoints.getProducts().catch((err) => {
+          if (err.response?.status === 401) throw err;
+          return { data: { products: [] } };
+        })
       ]);
 
       const dataContacts = resContacts.data.contacts || [];
@@ -151,7 +218,13 @@ const AdminDashboard = () => {
       });
     } catch (err) {
       console.error(err);
-      toast.error('Failed to load dashboard data');
+      if (err.response?.status === 401) {
+        localStorage.removeItem('auth_token');
+        setIsAuthenticated(false);
+        toast.error('Session expired. Please log in again.');
+      } else {
+        toast.error('Failed to load dashboard data');
+      }
     } finally {
       setLoading(false);
     }
@@ -460,12 +533,22 @@ const AdminDashboard = () => {
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="Enter admin password"
-                className="w-full bg-void border border-gold/25 focus:border-gold focus:ring-1 focus:ring-gold text-lotus rounded-sm px-4 py-3 transition-all duration-300 font-body text-center tracking-widest text-lg focus:outline-none"
+                placeholder={cooldown > 0 ? `Locked out for ${cooldown}s` : "Enter admin password"}
+                className={`w-full bg-void border ${cooldown > 0 ? 'border-crimson/30 text-crimson/50 cursor-not-allowed' : 'border-gold/25 text-lotus focus:border-gold focus:ring-1 focus:ring-gold'} rounded-sm px-4 py-3 transition-all duration-300 font-body text-center tracking-widest text-lg focus:outline-none`}
+                disabled={cooldown > 0}
                 required
               />
             </div>
-            <button type="submit" className="w-full bg-gradient-to-r from-crimson to-[#5A0000] text-lotus border border-gold/30 hover:shadow-[0_0_15px_rgba(201,147,58,0.3)] transition-all duration-300 rounded-sm py-3 uppercase tracking-widest font-accent text-sm cursor-pointer">
+            {cooldown > 0 && (
+              <div className="bg-crimson/5 border border-crimson/25 rounded-sm p-3 text-crimson text-xs font-body text-center">
+                Too many attempts. Lockout active. Please wait {cooldown} seconds.
+              </div>
+            )}
+            <button 
+              type="submit" 
+              disabled={cooldown > 0}
+              className={`w-full ${cooldown > 0 ? 'bg-void text-crimson/40 border border-crimson/20 cursor-not-allowed' : 'bg-gradient-to-r from-crimson to-[#5A0000] text-lotus border border-gold/30 hover:shadow-[0_0_15px_rgba(201,147,58,0.3)] cursor-pointer'} transition-all duration-300 rounded-sm py-3 uppercase tracking-widest font-accent text-sm`}
+            >
               Verify Credentials
             </button>
           </form>
@@ -564,7 +647,7 @@ const AdminDashboard = () => {
             <button onClick={fetchData} className="px-4 py-2 bg-earth border border-gold/30 hover:bg-earth/80 text-lotus font-accent text-xs uppercase tracking-wider rounded-sm cursor-pointer transition-colors" disabled={loading}>
               Refresh Data
             </button>
-            <button onClick={() => setIsAuthenticated(false)} className="px-4 py-2 bg-gradient-to-r from-crimson to-[#5A0000] text-lotus border border-gold/30 hover:shadow-[0_0_15px_rgba(201,147,58,0.3)] font-accent text-xs uppercase tracking-wider rounded-sm cursor-pointer transition-all">
+            <button onClick={() => { localStorage.removeItem('auth_token'); setIsAuthenticated(false); }} className="px-4 py-2 bg-gradient-to-r from-crimson to-[#5A0000] text-lotus border border-gold/30 hover:shadow-[0_0_15px_rgba(201,147,58,0.3)] font-accent text-xs uppercase tracking-wider rounded-sm cursor-pointer transition-all">
               Log Out
             </button>
           </div>

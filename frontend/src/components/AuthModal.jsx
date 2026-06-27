@@ -43,6 +43,7 @@ const AuthModal = ({ isOpen, onClose, onSuccess }) => {
       const response = await endpoints.login(loginData);
       toast.success(`Welcome back, ${response.data.user.name}!`);
       localStorage.setItem('devotee_user', JSON.stringify(response.data.user));
+      localStorage.setItem('auth_token', response.data.access_token);
       onSuccess(response.data.user);
       onClose();
     } catch (err) {
@@ -68,6 +69,7 @@ const AuthModal = ({ isOpen, onClose, onSuccess }) => {
       const response = await endpoints.signup(signupData);
       toast.success('Thanks for signing up! Your account has been created.');
       localStorage.setItem('devotee_user', JSON.stringify(response.data.user));
+      localStorage.setItem('auth_token', response.data.access_token);
       onSuccess(response.data.user);
       onClose();
     } catch (err) {

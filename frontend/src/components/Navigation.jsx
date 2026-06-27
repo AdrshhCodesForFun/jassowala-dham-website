@@ -51,6 +51,7 @@ const Navigation = () => {
 
   const handleLogout = () => {
     localStorage.removeItem("devotee_user");
+    localStorage.removeItem("auth_token");
     setUser(null);
     setShowDropdown(false);
     toast.success("Logged out successfully. Jai Maa Kali!");

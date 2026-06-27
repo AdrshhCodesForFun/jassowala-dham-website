@@ -1,4 +1,9 @@
-from fastapi import FastAPI, APIRouter, HTTPException, Request, Query
+from fastapi import FastAPI, APIRouter, HTTPException, Request, Query, Depends, status
+from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+from jose import jwt, JWTError
+from slowapi import Limiter, _rate_limit_exceeded_handler
+from slowapi.util import get_remote_address
+from slowapi.errors import RateLimitExceeded
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
@@ -8,7 +13,7 @@ from pathlib import Path
 from pydantic import BaseModel, EmailStr, Field
 from typing import List, Optional
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 import razorpay
 import resend
 import asyncio
@@ -16,6 +21,8 @@ import bcrypt
 import requests
 import urllib.parse
 import re
+import html
+
 
 
 
@@ -40,8 +47,57 @@ resend.api_key = os.environ.get('RESEND_API_KEY')
 SENDER_EMAIL = os.environ.get('SENDER_EMAIL', 'onboarding@resend.dev')
 CONTACT_RECEIVER_EMAIL = os.environ.get('CONTACT_RECEIVER_EMAIL', 'contact@jassowala.org')
 
+# JWT and Security Settings
+SECRET_KEY = os.environ.get("SECRET_KEY", "jassowala_default_secret_key_change_me_in_production")
+ALGORITHM = "HS256"
+ACCESS_TOKEN_EXPIRE_MINUTES = 1440  # 24 hours
+ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "adarsh031")
+
+security = HTTPBearer()
+limiter = Limiter(key_func=get_remote_address)
+
+def create_access_token(data: dict, expires_delta: Optional[timedelta] = None):
+    to_encode = data.copy()
+    if expires_delta:
+        expire = datetime.now(timezone.utc) + expires_delta
+    else:
+        expire = datetime.now(timezone.utc) + timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
+    to_encode.update({"exp": expire})
+    encoded_jwt = jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
+    return encoded_jwt
+
+async def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(security)) -> dict:
+    token = credentials.credentials
+    try:
+        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+        role = payload.get("role")
+        email = payload.get("sub")
+        if not email:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid token payload"
+            )
+        return {"email": email, "role": role}
+    except JWTError:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Could not validate credentials",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+async def require_admin(current_user: dict = Depends(get_current_user)) -> dict:
+    if current_user.get("role") != "admin":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access forbidden: Admin role required"
+        )
+    return current_user
+
 # Create the main app
 app = FastAPI()
+app.state.limiter = limiter
+app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+
 api_router = APIRouter(prefix="/api")
 
 # Configure logging
@@ -287,14 +343,15 @@ class EventUpdate(BaseModel):
 
 
 class UserCreate(BaseModel):
-    name: str
+    name: str = Field(..., max_length=100)
     email: EmailStr
-    phone: str
-    password: str
+    phone: str = Field(..., pattern=r"^\d{10}$")
+    password: str = Field(..., min_length=8, max_length=100)
 
 class UserLogin(BaseModel):
-    email: str
-    password: str
+    email: str = Field(..., max_length=254)
+    password: str = Field(..., max_length=100)
+
 
 
 # --- Product models ---
@@ -960,6 +1017,11 @@ async def seed_database():
 
 # ===================== HELPER FUNCTIONS =====================
 
+def esc(val) -> str:
+    if val is None:
+        return ""
+    return html.escape(str(val))
+
 async def send_email_async(to_email: str, subject: str, html_content: str):
     """Send email using Resend API"""
     try:
@@ -996,8 +1058,29 @@ def get_password_hash(password: str) -> str:
     salt = bcrypt.gensalt()
     return bcrypt.hashpw(password.encode('utf-8'), salt).decode('utf-8')
 
+class AdminLoginRequest(BaseModel):
+    password: str
+
+@api_router.post("/admin/login")
+@limiter.limit("3/minute")
+async def admin_login(request: Request, credentials: AdminLoginRequest):
+    """Authenticate admin and return JWT token"""
+    if credentials.password != ADMIN_PASSWORD:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid admin password"
+        )
+    access_token = create_access_token(data={"sub": "admin", "role": "admin"})
+    return {
+        "status": "success",
+        "message": "Admin login successful",
+        "access_token": access_token,
+        "token_type": "bearer"
+    }
+
 @api_router.post("/auth/signup")
-async def register_devotee(user: UserCreate):
+@limiter.limit("5/minute")
+async def register_devotee(request: Request, user: UserCreate):
     """Register a new devotee user account"""
     try:
         # Check if user already exists by email or phone
@@ -1020,9 +1103,13 @@ async def register_devotee(user: UserCreate):
 
         await db.users.insert_one(user_doc)
 
+        access_token = create_access_token(data={"sub": user.email, "role": "devotee"})
+
         return {
             "status": "success",
             "message": "Registration successful",
+            "access_token": access_token,
+            "token_type": "bearer",
             "user": {
                 "id": user_doc["id"],
                 "name": user_doc["name"],
@@ -1038,7 +1125,8 @@ async def register_devotee(user: UserCreate):
         raise HTTPException(status_code=500, detail="Internal server error during registration.")
 
 @api_router.post("/auth/login")
-async def login_devotee(credentials: UserLogin):
+@limiter.limit("5/minute")
+async def login_devotee(request: Request, credentials: UserLogin):
     """Authenticate devotee login"""
     try:
         # Search by email or phone
@@ -1052,9 +1140,13 @@ async def login_devotee(credentials: UserLogin):
         if not user or not verify_password(credentials.password, user.get("password_hash", "")):
             raise HTTPException(status_code=400, detail="Invalid email/mobile number or password.")
 
+        access_token = create_access_token(data={"sub": user["email"], "role": "devotee"})
+
         return {
             "status": "success",
             "message": "Login successful",
+            "access_token": access_token,
+            "token_type": "bearer",
             "user": {
                 "id": user["id"],
                 "name": user["name"],
@@ -1070,8 +1162,16 @@ async def login_devotee(credentials: UserLogin):
         raise HTTPException(status_code=500, detail="Internal server error during login.")
 
 @api_router.get("/user/payments")
-async def get_user_payments(email: str = Query(..., description="Devotee email to fetch payments for")):
+async def get_user_payments(
+    email: str = Query(..., description="Devotee email to fetch payments for"),
+    current_user: dict = Depends(get_current_user)
+):
     """Get all completed puja bookings, donations, and consultations associated with an email"""
+    if current_user.get("role") != "admin" and current_user.get("email") != email:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Forbidden: You can only access your own payment records"
+        )
     try:
         payments = []
 
@@ -1151,6 +1251,14 @@ async def get_user_payments(email: str = Query(..., description="Devotee email t
 async def create_puja_order(booking: PujaBookingCreate):
     """Create Razorpay order for puja booking"""
     try:
+        # Validate and lookup puja price from database to prevent price manipulation
+        puja_item = await db.pujas.find_one({"name": booking.puja_name})
+        if not puja_item:
+            raise HTTPException(status_code=404, detail="Puja type not found in database")
+        
+        expected_amount = int(puja_item.get("dakshina", 0))
+        booking.puja_amount = expected_amount
+
         if is_razorpay_mocked():
             order_id = f"order_mock_{uuid.uuid4().hex[:14]}"
             booking_obj = PujaBooking(
@@ -1202,15 +1310,17 @@ async def create_puja_order(booking: PujaBookingCreate):
         }
     except Exception as e:
         logger.error(f"Failed to create order: {str(e)}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500, detail="Internal server error creating order")
 
 
 @api_router.post("/puja/verify-payment")
 async def verify_puja_payment(payment: PaymentVerification):
     """Verify Razorpay payment and update booking"""
     try:
-        if is_razorpay_mocked() or payment.razorpay_order_id.startswith("order_mock_"):
+        if is_razorpay_mocked():
             logger.info(f"Bypassing payment verification for mock order: {payment.razorpay_order_id}")
+        elif payment.razorpay_order_id.startswith("order_mock_"):
+            raise HTTPException(status_code=400, detail="Mock payment IDs are not allowed in production")
         else:
             # Verify payment signature
             params_dict = {
@@ -1238,14 +1348,14 @@ async def verify_puja_payment(payment: PaymentVerification):
             # Send confirmation email
             email_html = f"""
             <h2>Puja Booking Confirmation - Jassowala Dham</h2>
-            <p>Jai Maa Kali, {booking['devotee_name']}!</p>
+            <p>Jai Maa Kali, {esc(booking['devotee_name'])}!</p>
             <p>Your puja booking has been confirmed.</p>
             <h3>Booking Details:</h3>
             <ul>
-                <li><strong>Puja:</strong> {booking['puja_name']}</li>
-                <li><strong>Amount:</strong> ₹{booking['puja_amount']}</li>
-                <li><strong>Booking ID:</strong> {booking['booking_id']}</li>
-                <li><strong>Payment ID:</strong> {payment.razorpay_payment_id}</li>
+                <li><strong>Puja:</strong> {esc(booking['puja_name'])}</li>
+                <li><strong>Amount:</strong> ₹{esc(booking['puja_amount'])}</li>
+                <li><strong>Booking ID:</strong> {esc(booking['booking_id'])}</li>
+                <li><strong>Payment ID:</strong> {esc(payment.razorpay_payment_id)}</li>
             </ul>
             <p>We will perform the puja with utmost devotion. You will receive updates via email.</p>
             <p>Om Jai Maa Kali</p>
@@ -1311,15 +1421,17 @@ async def create_donation_order(donation: DonationOrder):
         }
     except Exception as e:
         logger.error(f"Failed to create donation order: {str(e)}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500, detail="Internal server error creating donation order")
 
 
 @api_router.post("/donation/verify-payment")
 async def verify_donation_payment(payment: DonationPaymentVerification):
     """Verify Razorpay payment for donation and update record"""
     try:
-        if is_razorpay_mocked() or payment.razorpay_order_id.startswith("order_mock_"):
+        if is_razorpay_mocked():
             logger.info(f"Bypassing payment verification for mock order: {payment.razorpay_order_id}")
+        elif payment.razorpay_order_id.startswith("order_mock_"):
+            raise HTTPException(status_code=400, detail="Mock payment IDs are not allowed in production")
         else:
             params_dict = {
                 'razorpay_order_id': payment.razorpay_order_id,
@@ -1345,13 +1457,13 @@ async def verify_donation_payment(payment: DonationPaymentVerification):
         if donation:
             email_html = f"""
             <h2>Donation Confirmation - Jassowala Dham</h2>
-            <p>Jai Maa Kali, {donation.get('donor_name', 'Devotee')}!</p>
+            <p>Jai Maa Kali, {esc(donation.get('donor_name', 'Devotee'))}!</p>
             <p>Your generous donation has been received.</p>
             <h3>Donation Details:</h3>
             <ul>
-                <li><strong>Amount:</strong> ₹{donation.get('amount', 'N/A')}</li>
-                <li><strong>Purpose:</strong> {donation.get('purpose', 'General')}</li>
-                <li><strong>Payment ID:</strong> {payment.razorpay_payment_id}</li>
+                <li><strong>Amount:</strong> ₹{esc(donation.get('amount', 'N/A'))}</li>
+                <li><strong>Purpose:</strong> {esc(donation.get('purpose', 'General'))}</li>
+                <li><strong>Payment ID:</strong> {esc(payment.razorpay_payment_id)}</li>
             </ul>
             <p>May Maa Kali bless you abundantly for your generosity.</p>
             <p>Om Jai Maa Kali</p>
@@ -1382,22 +1494,22 @@ async def submit_contact_form(contact: ContactForm):
         # Send email to temple
         email_html = f"""
         <h2>New Contact Form Submission - Jassowala Dham</h2>
-        <p><strong>Name:</strong> {contact.name}</p>
-        <p><strong>Email:</strong> {contact.email}</p>
-        <p><strong>Phone:</strong> {contact.phone}</p>
-        <p><strong>Subject:</strong> {contact.subject}</p>
+        <p><strong>Name:</strong> {esc(contact.name)}</p>
+        <p><strong>Email:</strong> {esc(contact.email)}</p>
+        <p><strong>Phone:</strong> {esc(contact.phone)}</p>
+        <p><strong>Subject:</strong> {esc(contact.subject)}</p>
         <p><strong>Message:</strong></p>
-        <p>{contact.message}</p>
+        <p>{esc(contact.message)}</p>
         """
-        await send_email_async(CONTACT_RECEIVER_EMAIL, f"New Contact: {contact.subject}", email_html)
+        await send_email_async(CONTACT_RECEIVER_EMAIL, f"New Contact: {esc(contact.subject)}", email_html)
 
         # Send confirmation to user
         user_email_html = f"""
         <h2>Thank You for Contacting Jassowala Dham</h2>
-        <p>Jai Maa Kali, {contact.name}!</p>
+        <p>Jai Maa Kali, {esc(contact.name)}!</p>
         <p>We have received your message and will respond soon.</p>
         <p><strong>Your Message:</strong></p>
-        <p>{contact.message}</p>
+        <p>{esc(contact.message)}</p>
         <p>Om Jai Maa Kali</p>
         """
         await send_email_async(contact.email, "Message Received - Jassowala Dham", user_email_html)
@@ -1405,7 +1517,7 @@ async def submit_contact_form(contact: ContactForm):
         return {"status": "success", "message": "Contact form submitted successfully"}
     except Exception as e:
         logger.error(f"Failed to submit contact form: {str(e)}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500, detail="Internal server error submitting contact form")
 
 
 # ============ SEVA REGISTRATION ============
@@ -1422,13 +1534,13 @@ async def register_seva(seva: SevaRegistrationCreate):
         # Send confirmation email
         email_html = f"""
         <h2>Seva Registration Confirmation - Jassowala Dham</h2>
-        <p>Jai Maa Kali, {seva.name}!</p>
+        <p>Jai Maa Kali, {esc(seva.name)}!</p>
         <p>Thank you for registering for seva. Your devotion and service will contribute to the divine work.</p>
         <h3>Registration Details:</h3>
         <ul>
-            <li><strong>Seva Type:</strong> {seva.seva_type}</li>
-            <li><strong>Availability:</strong> {seva.availability}</li>
-            <li><strong>City:</strong> {seva.city}</li>
+            <li><strong>Seva Type:</strong> {esc(seva.seva_type)}</li>
+            <li><strong>Availability:</strong> {esc(seva.availability)}</li>
+            <li><strong>City:</strong> {esc(seva.city)}</li>
         </ul>
         <p>We will contact you soon with further details.</p>
         <p>Om Jai Maa Kali</p>
@@ -1438,7 +1550,7 @@ async def register_seva(seva: SevaRegistrationCreate):
         return {"status": "success", "message": "Seva registration successful", "seva_id": seva_obj.seva_id}
     except Exception as e:
         logger.error(f"Failed to register seva: {str(e)}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500, detail="Internal server error registering seva")
 
 
 # ============ KUNDALI SERVICES ============
@@ -2184,14 +2296,16 @@ async def create_kundali_order(kundali: KundaliRequestCreate):
         }
     except Exception as e:
         logger.error(f"Failed to create kundali order: {str(e)}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500, detail="Internal server error creating kundali order")
 
 @api_router.post("/kundali/verify-payment")
 async def verify_kundali_payment(payment: KundaliPaymentVerification):
     """Verify Razorpay payment for Kundali request"""
     try:
-        if is_razorpay_mocked() or payment.razorpay_order_id.startswith("order_mock_"):
+        if is_razorpay_mocked():
             logger.info(f"Bypassing payment verification for mock order: {payment.razorpay_order_id}")
+        elif payment.razorpay_order_id.startswith("order_mock_"):
+            raise HTTPException(status_code=400, detail="Mock payment IDs are not allowed in production")
         else:
             # Verify payment signature
             params_dict = {
@@ -2300,15 +2414,17 @@ async def create_milan_order(milan: KundaliMilanRequestCreate):
         }
     except Exception as e:
         logger.error(f"Failed to create milan order: {str(e)}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500, detail="Internal server error creating matchmaking order")
 
 
 @api_router.post("/kundali/milan-verify-payment")
 async def verify_milan_payment(payment: KundaliPaymentVerification):
     """Verify Razorpay payment for Kundali Milan request"""
     try:
-        if is_razorpay_mocked() or payment.razorpay_order_id.startswith("order_mock_"):
+        if is_razorpay_mocked():
             logger.info(f"Bypassing payment verification for mock order: {payment.razorpay_order_id}")
+        elif payment.razorpay_order_id.startswith("order_mock_"):
+            raise HTTPException(status_code=400, detail="Mock payment IDs are not allowed in production")
         else:
             # Verify payment signature
             params_dict = {
@@ -2389,7 +2505,7 @@ async def subscribe_newsletter(subscription: NewsletterSubscriptionCreate):
         return {"status": "success", "message": "Newsletter subscription successful"}
     except Exception as e:
         logger.error(f"Failed to subscribe newsletter: {str(e)}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500, detail="Internal server error subscribing to newsletter")
 
 
 # ============ PUJAS CATALOG (DB-backed + CRUD) ============
@@ -2402,7 +2518,7 @@ async def get_pujas():
 
 
 @api_router.post("/pujas")
-async def create_puja(puja: PujaCreate):
+async def create_puja(puja: PujaCreate, admin: dict = Depends(require_admin)):
     """Add a new puja to the catalog"""
     puja_doc = {
         "id": str(uuid.uuid4()),
@@ -2414,7 +2530,7 @@ async def create_puja(puja: PujaCreate):
 
 
 @api_router.put("/pujas/{puja_id}")
-async def update_puja(puja_id: str, puja: PujaUpdate):
+async def update_puja(puja_id: str, puja: PujaUpdate, admin: dict = Depends(require_admin)):
     """Update an existing puja"""
     update_data = {k: v for k, v in puja.model_dump().items() if v is not None}
     if not update_data:
@@ -2429,7 +2545,7 @@ async def update_puja(puja_id: str, puja: PujaUpdate):
 
 
 @api_router.delete("/pujas/{puja_id}")
-async def delete_puja(puja_id: str):
+async def delete_puja(puja_id: str, admin: dict = Depends(require_admin)):
     """Delete a puja from the catalog"""
     result = await db.pujas.delete_one({"id": puja_id})
     if result.deleted_count == 0:
@@ -2447,7 +2563,7 @@ async def get_events():
 
 
 @api_router.post("/events")
-async def create_event(event: EventCreate):
+async def create_event(event: EventCreate, admin: dict = Depends(require_admin)):
     """Add a new event"""
     event_doc = {
         "id": str(uuid.uuid4()),
@@ -2459,7 +2575,7 @@ async def create_event(event: EventCreate):
 
 
 @api_router.put("/events/{event_id}")
-async def update_event(event_id: str, event: EventUpdate):
+async def update_event(event_id: str, event: EventUpdate, admin: dict = Depends(require_admin)):
     """Update an existing event"""
     update_data = {k: v for k, v in event.model_dump().items() if v is not None}
     if not update_data:
@@ -2474,7 +2590,7 @@ async def update_event(event_id: str, event: EventUpdate):
 
 
 @api_router.delete("/events/{event_id}")
-async def delete_event(event_id: str):
+async def delete_event(event_id: str, admin: dict = Depends(require_admin)):
     """Delete an event"""
     result = await db.events.delete_one({"id": event_id})
     if result.deleted_count == 0:
@@ -2585,7 +2701,7 @@ async def get_gallery_categories():
 
 
 @api_router.post("/gallery")
-async def add_gallery_item(item: GalleryItemCreate):
+async def add_gallery_item(item: GalleryItemCreate, admin: dict = Depends(require_admin)):
     """Add a new gallery item"""
     gallery_obj = GalleryItem(**item.model_dump())
     doc = gallery_obj.model_dump()
@@ -2596,7 +2712,7 @@ async def add_gallery_item(item: GalleryItemCreate):
 
 
 @api_router.delete("/gallery/{item_id}")
-async def delete_gallery_item(item_id: str):
+async def delete_gallery_item(item_id: str, admin: dict = Depends(require_admin)):
     """Delete a gallery item"""
     result = await db.gallery.delete_one({"id": item_id})
     if result.deleted_count == 0:
@@ -2605,7 +2721,7 @@ async def delete_gallery_item(item_id: str):
 
 
 @api_router.put("/gallery/{item_id}")
-async def update_gallery_item(item_id: str, item: GalleryItemUpdate):
+async def update_gallery_item(item_id: str, item: GalleryItemUpdate, admin: dict = Depends(require_admin)):
     """Update an existing gallery item"""
     update_data = {k: v for k, v in item.model_dump().items() if v is not None}
     if not update_data:
@@ -2641,7 +2757,7 @@ async def get_live_video():
 
 
 @api_router.post("/videos")
-async def add_video(video: YouTubeVideoCreate):
+async def add_video(video: YouTubeVideoCreate, admin: dict = Depends(require_admin)):
     """Add a new video"""
     video_obj = YouTubeVideo(**video.model_dump())
     doc = video_obj.model_dump()
@@ -2652,7 +2768,7 @@ async def add_video(video: YouTubeVideoCreate):
 
 
 @api_router.delete("/videos/{video_id}")
-async def delete_video(video_id: str):
+async def delete_video(video_id: str, admin: dict = Depends(require_admin)):
     """Delete a video"""
     result = await db.videos.delete_one({"id": video_id})
     if result.deleted_count == 0:
@@ -2661,7 +2777,7 @@ async def delete_video(video_id: str):
 
 
 @api_router.put("/videos/{video_id}")
-async def update_video(video_id: str, video: YouTubeVideoUpdate):
+async def update_video(video_id: str, video: YouTubeVideoUpdate, admin: dict = Depends(require_admin)):
     """Update an existing video"""
     update_data = {k: v for k, v in video.model_dump().items() if v is not None}
     if not update_data:
@@ -2682,35 +2798,35 @@ async def update_video(video_id: str, video: YouTubeVideoUpdate):
 # ============ ADMIN – List form submissions ============
 
 @api_router.get("/contacts")
-async def list_contacts():
+async def list_contacts(admin: dict = Depends(require_admin)):
     """Admin: list all contact form submissions"""
     contacts = await db.contacts.find({}, {"_id": 0}).sort("created_at", -1).to_list(length=500)
     return {"contacts": contacts, "count": len(contacts)}
 
 
 @api_router.get("/seva/registrations")
-async def list_seva_registrations():
+async def list_seva_registrations(admin: dict = Depends(require_admin)):
     """Admin: list all seva registrations"""
     registrations = await db.seva_registrations.find({}, {"_id": 0}).sort("created_at", -1).to_list(length=500)
     return {"registrations": registrations, "count": len(registrations)}
 
 
 @api_router.get("/puja/bookings")
-async def list_puja_bookings():
+async def list_puja_bookings(admin: dict = Depends(require_admin)):
     """Admin: list all puja bookings"""
     bookings = await db.puja_bookings.find({}, {"_id": 0}).sort("created_at", -1).to_list(length=500)
     return {"bookings": bookings, "count": len(bookings)}
 
 
 @api_router.get("/donations/list")
-async def list_donations():
+async def list_donations(admin: dict = Depends(require_admin)):
     """Admin: list all donations"""
     donations = await db.donations.find({}, {"_id": 0}).sort("created_at", -1).to_list(length=500)
     return {"donations": donations, "count": len(donations)}
 
 
 @api_router.get("/kundali/requests/list")
-async def list_kundali_requests():
+async def list_kundali_requests(admin: dict = Depends(require_admin)):
     """Admin: list all kundali requests (individual + milan)"""
     individual = await db.kundali_requests.find({}, {"_id": 0}).sort("created_at", -1).to_list(length=500)
     for ind in individual:
@@ -2729,7 +2845,7 @@ async def list_kundali_requests():
 
 
 @api_router.get("/newsletter/subscribers")
-async def list_newsletter_subscribers():
+async def list_newsletter_subscribers(admin: dict = Depends(require_admin)):
     """Admin: list all newsletter subscribers"""
     subscribers = await db.newsletter_subscriptions.find({}, {"_id": 0}).sort("created_at", -1).to_list(length=500)
     return {"subscribers": subscribers, "count": len(subscribers)}
@@ -2755,7 +2871,7 @@ async def get_home_images():
     return doc
 
 @api_router.post("/settings/home-images")
-async def update_home_images(settings: HomeImagesUpdate):
+async def update_home_images(settings: HomeImagesUpdate, admin: dict = Depends(require_admin)):
     """Update home images URLs in MongoDB"""
     doc = settings.model_dump()
     await db.home_images.replace_one({}, doc, upsert=True)
@@ -2837,10 +2953,10 @@ async def get_products(category: Optional[str] = None):
             products.append(doc)
         return {"status": "success", "products": products}
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Failed to fetch products: {str(e)}")
+        raise HTTPException(status_code=500, detail="Internal server error fetching products")
 
 @api_router.post("/products")
-async def create_product(product: ProductCreate):
+async def create_product(product: ProductCreate, admin: dict = Depends(require_admin)):
     """Create a new product in MongoDB"""
     try:
         new_prod = {
@@ -2858,10 +2974,10 @@ async def create_product(product: ProductCreate):
             del new_prod["_id"]
         return {"status": "success", "product": new_prod}
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Failed to create product: {str(e)}")
+        raise HTTPException(status_code=500, detail="Internal server error creating product")
 
 @api_router.put("/products/{product_id}")
-async def update_product(product_id: str, product: ProductUpdate):
+async def update_product(product_id: str, product: ProductUpdate, admin: dict = Depends(require_admin)):
     """Update an existing product in MongoDB"""
     try:
         update_data = {k: v for k, v in product.model_dump().items() if v is not None}
@@ -2877,10 +2993,10 @@ async def update_product(product_id: str, product: ProductUpdate):
             del updated_doc["_id"]
         return {"status": "success", "product": updated_doc}
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Failed to update product: {str(e)}")
+        raise HTTPException(status_code=500, detail="Internal server error updating product")
 
 @api_router.delete("/products/{product_id}")
-async def delete_product(product_id: str):
+async def delete_product(product_id: str, admin: dict = Depends(require_admin)):
     """Delete a product from MongoDB"""
     try:
         result = await db.products.delete_one({"id": product_id})
@@ -2888,7 +3004,7 @@ async def delete_product(product_id: str):
             raise HTTPException(status_code=404, detail="Product not found")
         return {"status": "success", "message": "Product deleted successfully"}
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Failed to delete product: {str(e)}")
+        raise HTTPException(status_code=500, detail="Internal server error deleting product")
 
 
 # ============ SHOP CHECKOUT ENDPOINTS ============
@@ -2897,6 +3013,19 @@ async def delete_product(product_id: str):
 async def create_shop_order(order: ShopOrderCreate):
     """Create Razorpay order for shop checkout"""
     try:
+        # Validate items and calculate total price server-side to prevent price manipulation
+        total_calculated_amount = 0.0
+        for item in order.items:
+            product_doc = await db.products.find_one({"id": item.id})
+            if not product_doc:
+                raise HTTPException(status_code=400, detail=f"Product with ID {item.id} not found")
+            
+            authentic_price = float(product_doc.get("price", 0.0))
+            item.price = authentic_price
+            total_calculated_amount += authentic_price * item.quantity
+        
+        order.amount = total_calculated_amount
+
         if is_razorpay_mocked():
             order_id = f"order_mock_{uuid.uuid4().hex[:14]}"
             new_order = {
@@ -2957,13 +3086,13 @@ async def create_shop_order(order: ShopOrderCreate):
         }
     except Exception as e:
         logger.error(f"Failed to create shop order: {str(e)}")
-        raise HTTPException(status_code=500, detail=f"Failed to create shop order: {str(e)}")
+        raise HTTPException(status_code=500, detail="Internal server error creating shop order")
 
 @api_router.post("/shop/verify-payment")
 async def verify_shop_payment(payment: ShopPaymentVerify):
     """Verify Razorpay payment for shop checkout"""
     try:
-        if is_razorpay_mocked() or payment.razorpay_order_id.startswith("order_mock_"):
+        if is_razorpay_mocked():
             logger.info(f"Bypassing payment verification for mock shop order: {payment.razorpay_order_id}")
             # Update order status to paid
             await db.shop_orders.update_one(
@@ -2971,6 +3100,8 @@ async def verify_shop_payment(payment: ShopPaymentVerify):
                 {"$set": {"status": "paid", "payment_id": payment.razorpay_payment_id, "updated_at": datetime.now(timezone.utc)}}
             )
             return {"status": "success", "message": "Payment verified successfully (mock)"}
+        elif payment.razorpay_order_id.startswith("order_mock_"):
+            raise HTTPException(status_code=400, detail="Mock payment IDs are not allowed in production")
         
         # Verify signature
         params_dict = {
@@ -3007,10 +3138,41 @@ async def verify_shop_payment(payment: ShopPaymentVerify):
 # Include the router in the main app
 app.include_router(api_router)
 
+# Custom middleware for security headers
+@app.middleware("http")
+async def add_security_headers(request: Request, call_next):
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["X-XSS-Protection"] = "1; mode=block"
+    response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    
+    # Strict Content Security Policy allowing required external scripts/assets (Razorpay, Fonts, YouTube)
+    csp_value = (
+        "default-src 'self'; "
+        "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://checkout.razorpay.com; "
+        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+        "font-src 'self' https://fonts.gstatic.com; "
+        "img-src 'self' data: https://*.jdmagicbox.com https://img.youtube.com https://*.fbcdn.net https://images.unsplash.com; "
+        "frame-src 'self' https://*.youtube.com https://api.razorpay.com https://checkout.razorpay.com; "
+        "connect-src 'self' https://api.razorpay.com https://nominatim.openstreetmap.org"
+    )
+    response.headers["Content-Security-Policy"] = csp_value
+    return response
+
+# Hardened CORS configuration
+cors_origins_raw = os.environ.get('CORS_ORIGINS', '')
+if cors_origins_raw:
+    cors_origins = cors_origins_raw.split(',')
+else:
+    # Safe default for local development
+    cors_origins = ["http://localhost:3000", "http://127.0.0.1:3000"]
+
 app.add_middleware(
     CORSMiddleware,
     allow_credentials=True,
-    allow_origins=os.environ.get('CORS_ORIGINS', '*').split(','),
+    allow_origins=cors_origins,
     allow_methods=["*"],
     allow_headers=["*"],
 )

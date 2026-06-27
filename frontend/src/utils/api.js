@@ -10,8 +10,22 @@ export const api = axios.create({
   }
 });
 
+// Automatically inject JWT authorization token if present
+api.interceptors.request.use((config) => {
+  const token = localStorage.getItem('auth_token');
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`;
+  }
+  return config;
+}, (error) => {
+  return Promise.reject(error);
+});
+
 // API endpoints
 export const endpoints = {
+  // Admin Login
+  adminLogin: (password) => api.post('/admin/login', { password }),
+
   // Puja & Payments
   createPujaOrder: (data) => api.post('/puja/create-order', data),
   verifyPayment: (data) => api.post('/puja/verify-payment', data),
