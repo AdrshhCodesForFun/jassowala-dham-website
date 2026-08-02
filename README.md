@@ -1,3 +1,4 @@
+
 # Jassowala Dham Temple Website
 
 A full-stack web application for the **Mahakali Shiv Shakti Sidh Peth Jassowala Dham** temple. Devotees can book Pujas online, view Live Darshan, perform Kundali calculations, read spiritual teachings, and buy temple products.
