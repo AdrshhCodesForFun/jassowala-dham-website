@@ -69,3 +69,4 @@ The website has been secured against common vulnerabilities:
   * `server.py` - Core routes, database models, database seeding, security dependencies, and mail configurations.
 * `Client-Feedback.md` - History of revisions requested by the client.
 * `Teachings-Drafts.md` - Copy drafts for the teachings pages.
+

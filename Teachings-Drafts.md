@@ -50,3 +50,4 @@ Exploring how selfless service (Sewa) at the temple helps purify the mind and fo
 In the Bhagavad Gita, Lord Krishna emphasizes *Karma Yoga*—the path of selfless action. At Jassowala Dham, *Sewa* is not merely volunteer work; it is considered active worship. Whether cleaning the temple premises, assisting in puja preparations, or helping organize community feasts (Bhandara), every act of service is offered to the divine mother.
 
 When we perform Sewa without expecting personal reward, we cleanse our mind of selfishness and pride. It allows us to experience the presence of the Divine in all living beings. Devotees are encouraged to register for Seva programs at the temple to experience the joy of collective service and spiritual growth.
+
