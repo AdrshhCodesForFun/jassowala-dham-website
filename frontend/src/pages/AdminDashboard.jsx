@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { Mail, Phone, Calendar, User, ShieldAlert, BookOpen, Image, Video, Trash2, Plus, Play, X, Users } from 'lucide-react';
 import { endpoints } from '../utils/api';
+import { normalizeYouTubeEmbedUrl } from '../utils/youtube';
 import { toast } from 'sonner';
 
 const AdminDashboard = () => {
@@ -288,12 +289,16 @@ const AdminDashboard = () => {
       return;
     }
     try {
+      const normalizedPayload = {
+        ...videoForm,
+        youtube_url: normalizeYouTubeEmbedUrl(videoForm.youtube_url),
+      };
       if (editingVideoId) {
-        await endpoints.updateVideo(editingVideoId, videoForm);
+        await endpoints.updateVideo(editingVideoId, normalizedPayload);
         toast.success('Video updated successfully');
         setEditingVideoId(null);
       } else {
-        await endpoints.addVideo(videoForm);
+        await endpoints.addVideo(normalizedPayload);
         toast.success('Video added successfully');
       }
       setVideoForm({ title: '', description: '', youtube_url: '', category: 'darshan', is_live: false });
@@ -940,19 +945,22 @@ const AdminDashboard = () => {
                     >
                       <div>
                         <div className="aspect-video relative bg-black border-b border-gold/15 flex items-center justify-center text-white">
-                          {item.youtube_url && item.youtube_url.includes('embed') ? (
-                            <iframe
-                              src={item.youtube_url}
-                              title={item.title}
-                              className="w-full h-full"
-                              allowFullScreen
-                            ></iframe>
-                          ) : (
-                            <div className="text-center p-4">
-                              <Play size={32} className="mx-auto text-gold mb-2" />
-                              <p className="text-[10px] text-gray-400 font-mono break-all">{item.youtube_url}</p>
-                            </div>
-                          )}
+                          {(() => {
+                            const embedUrl = normalizeYouTubeEmbedUrl(item.youtube_url);
+                            return embedUrl && embedUrl.includes('embed') ? (
+                              <iframe
+                                src={embedUrl}
+                                title={item.title}
+                                className="w-full h-full"
+                                allowFullScreen
+                              ></iframe>
+                            ) : (
+                              <div className="text-center p-4">
+                                <Play size={32} className="mx-auto text-gold mb-2" />
+                                <p className="text-[10px] text-gray-400 font-mono break-all">{item.youtube_url}</p>
+                              </div>
+                            );
+                          })()}
                           <span className="absolute top-2 right-2 px-2 py-0.5 bg-gold text-black text-[9px] uppercase font-accent rounded-sm font-bold tracking-wider">
                             {item.category}
                           </span>

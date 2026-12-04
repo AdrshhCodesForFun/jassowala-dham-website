@@ -2,6 +2,7 @@ import React, { useEffect, useState, useCallback, useRef } from "react";
 import { motion } from "framer-motion";
 import { Clock, Tv, Star, ShieldCheck, Play, Loader2 } from "lucide-react";
 import { endpoints } from "../utils/api";
+import { normalizeYouTubeEmbedUrl } from "../utils/youtube";
 import { toast } from "sonner";
 
 const LiveDarshan = () => {
@@ -166,7 +167,7 @@ const LiveDarshan = () => {
                 <div className="video-container relative aspect-video bg-void border-2 border-gold rounded-sm overflow-hidden shadow-[0_0_30px_rgba(201,147,58,0.2)]">
                   {currentPlayUrl ? (
                     <iframe
-                      src={currentPlayUrl}
+                      src={normalizeYouTubeEmbedUrl(currentPlayUrl)}
                       title={currentPlayTitle}
                       allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
                       allowFullScreen

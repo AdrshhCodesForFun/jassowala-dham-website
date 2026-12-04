@@ -3,6 +3,7 @@ import { motion } from "framer-motion";
 import { Link } from "react-router-dom";
 import { Calendar, Clock, User, Search, Play, Loader2 } from "lucide-react";
 import { endpoints } from "../utils/api";
+import { normalizeYouTubeEmbedUrl } from "../utils/youtube";
 import { toast } from "sonner";
 
 const Teachings = () => {
@@ -112,7 +113,7 @@ const Teachings = () => {
                 </div>
                 <div className="video-container relative aspect-video bg-void border border-gold rounded-sm overflow-hidden shadow-[0_0_20px_rgba(201,147,58,0.15)]">
                   <iframe
-                    src={activeVideo.youtube_url}
+                    src={normalizeYouTubeEmbedUrl(activeVideo.youtube_url)}
                     title={activeVideo.title}
                     allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
                     allowFullScreen
